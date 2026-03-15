@@ -1,33 +1,83 @@
-<p align="center">
-  <img src="https://assets.gitlab-static.net/uploads/-/system/project/avatar/18545432/basecode-react-ts.png" alt=" "/>
-</p>
+<h1 align="center">Pocket Party</h1>
 
-<h1 align="center">Base code for a Web project in React and Typescript</h1>
+**Pocket Party** is a mobile-first web app inspired by Teleparty. It lets you host your own browser-playable video library on the server, upload optional subtitle files, create synchronized watch sessions, and invite others with a public party URL.
 
-[![License](https://img.shields.io/github/license/mashape/apistatus.svg)](LICENSE.txt)
-[![Github repo](https://badgen.net/badge/icon/github?icon=github&label)](https://github.com/gmullerb/basecode-react-ts)
-[![Gitlab repo](https://badgen.net/badge/icon/gitlab?icon=gitlab&label)](https://gitlab.com/gmullerb/basecode-react-ts)
-![coverage](https://gitlab.com/gmullerb/basecode-react-ts/badges/master/coverage.svg)
-
-**A base code to start developing React apps with Typescript.**
 __________________
+
+## What the app does
+
+- Upload video files directly to the server library
+- Upload subtitle files in `.srt` or `.vtt`
+- Convert SRT subtitles to WebVTT automatically for HTML5 playback
+- Create party rooms from any uploaded title
+- Share a public `/party/:id` URL with other viewers
+- Synchronize play, pause, and seek actions across everyone in the room
+- Keep playback aligned with server-side state and client-side drift correction
+
+## Architecture
+
+### Frontend
+
+- React + TypeScript single-page app
+- Mobile-first UI for:
+  - media library management
+  - party creation
+  - party room playback and participant list
+- Uses standard HTML5 `<video>` and `<track>` elements
+- Receives realtime room updates through **Server-Sent Events (SSE)**
+
+### Backend
+
+- Node HTTP server
+- Stores uploaded files under `server/storage/`
+- Persists media metadata in `server/storage/media-library.json`
+- Exposes APIs for:
+  - media upload/list/delete
+  - subtitle replacement
+  - party creation/join/control
+  - video/subtitle delivery
+- Streams video files with HTTP range support so users can seek efficiently
+
+### Synchronization model
+
+- Every party has a shared playback state on the server
+- When any participant plays, pauses, or seeks, the browser sends a control event to the server
+- The server updates the canonical room state and broadcasts it to all connected clients via SSE
+- Each client computes the expected playback position from:
+  - `currentTime`
+  - `paused`
+  - `updatedAt`
+- The player corrects drift locally when needed
 
 ## Quick Start
 
-1. Clone (or download) the project, run:  
- `git clone https://github.com/gmullerb/basecode-react-ts`  
-  or  
- `git clone https://gitlab.com/gmullerb/basecode-react-ts`  
+1. Install dependencies:
 
-2. Run `npm install` + `npm run check` or `./gradlew` to install npm dependencies and to check the project.
+   ```sh
+   npm install
+   ```
 
-3. Run `npm start` or `./gradlew npm_start` to run the project.
+2. Start the API server and frontend dev server:
 
-4. Open browser at `localhost:8080`.
+   ```sh
+   npm start
+   ```
 
-5. [Make it yours](#make-it-yours).
+3. Open the app at:
 
-6. Start customizing it with your own ideas.
+   ```txt
+   http://localhost:8080
+   ```
+
+4. Upload a browser-friendly video (`.mp4`, `.webm`, `.ogg`, `.ogv`, `.m4v`) and an optional subtitle file (`.srt` or `.vtt`).
+
+5. Create a party and share the generated `/party/:id` URL.
+
+## Important implementation notes
+
+- This app does **not** transcode media. Uploaded video must already be playable by the browser.
+- For best cross-device results, use H.264/AAC MP4 files.
+- Mobile browsers can block autoplay with sound. When that happens, the room still stays synchronized, but the user may need to tap the video once to resume playback locally.
 
 __________________
 

@@ -3,13 +3,11 @@ import * as React from 'react'
 import { Switch } from 'react-router'
 import { BrowserRouter, Route } from 'react-router-dom'
 
-import { AsyncCounter1 } from './counter/AsyncCounter1'
-import { AsyncCounter2 } from './counter/AsyncCounter2'
 import { GeneralError } from './errors/GeneralError'
 import { GlobalErrorCatcher } from './GlobalErrorCatcher'
 import { GlobalReducerProvider } from './GlobalReducerProvider'
-import { Home } from './home/Home'
-import { RestEcho } from './echo/RestEcho'
+import { PartyRoom } from './watch_party/PartyRoom'
+import { WatchPartyHome } from './watch_party/WatchPartyHome'
 
 export function RoutedContainer(): React.ReactElement {
   return (
@@ -18,10 +16,8 @@ export function RoutedContainer(): React.ReactElement {
         <BrowserRouter>
           <Switch>
             <Route path='/error' component={GeneralError}/>
-            <Route path='/async1' component={AsyncCounter1}/>
-            <Route path='/async2' component={AsyncCounter2}/>
-            <Route path='/rest' component={RestEcho}/>
-            <Route path='/' component={Home}/>
+            <Route path='/party/:partyId' component={PartyRoom}/>
+            <Route path='/' component={WatchPartyHome}/>
           </Switch>
         </BrowserRouter>
       </GlobalReducerProvider>
