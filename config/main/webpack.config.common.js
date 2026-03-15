@@ -37,7 +37,7 @@ const urlRule = {
       options: {
         limit: false,
         name: '[name].[ext]',
-        publicPath: './'
+        publicPath: '/'
       },
     },
   ],
@@ -89,7 +89,8 @@ module.exports = {
       ]
     },
     output: {
-      filename: '[name].js'
+      filename: '[name].js',
+      publicPath: '/'
     },
     module: {
       noParse: /.*\.test\.*$/,

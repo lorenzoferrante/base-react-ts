@@ -1,10 +1,17 @@
 import { JoinedParty, MediaItem, PartyState } from './types'
 
-const API_ROOT = `${ENV.apiHost}${ENV.apiPort ? `:${ENV.apiPort}` : ''}`
 const DISPLAY_NAME_KEY = 'watch-party-display-name'
 
+function shouldUseSameOriginApi(): boolean {
+  return ENV.apiHost === 'http://localhost'
+}
+
 function buildApiUrl(endpoint: string): string {
-  return `${API_ROOT}${endpoint}`
+  if (!ENV.apiHost || shouldUseSameOriginApi()) {
+    return endpoint
+  }
+
+  return `${ENV.apiHost}${ENV.apiPort ? `:${ENV.apiPort}` : ''}${endpoint}`
 }
 
 function withAbsoluteMediaUrls(media: MediaItem): MediaItem {

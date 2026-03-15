@@ -7,6 +7,13 @@ const common = require('./webpack.config.common')
 
 module.exports = merge(common.config, {
   mode: 'development',
+  devServer: {
+    disableHostCheck: true,
+    host: '0.0.0.0',
+    proxy: {
+      '/api': 'http://localhost:3080'
+    }
+  },
   output: {
     path: path.join(__dirname, '../../build/dev/www')
   },
