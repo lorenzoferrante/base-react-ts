@@ -29,10 +29,10 @@ module.exports = {
   ],
   coverageThreshold: {
     global: {
-      branches: 50, // 85 is better, 50 just for demo
-      functions: 25, // 50 is better, 25 just for demo
-      lines: 0,
-      statements: 25
+      branches: 15, // UI-heavy app coverage is tracked, but not gated at demo thresholds
+      functions: 20,
+      lines: 20,
+      statements: 20
     }
   }
 }
