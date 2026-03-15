@@ -19,14 +19,9 @@ describe('RoutedContainer tests', () => {
         )
         /* eslint-enable no-invalid-this */
       })
-    spyOn(window, 'fetch')
+    window.fetch = jasmine.createSpy('fetch')
       .and
-      .returnValue(Promise.resolve({
-        ok: true,
-        json: async () => ({
-          media: []
-        })
-      }))
+      .returnValue(new Promise(() => {}))
   })
 
   it('should render Main component', () => {
