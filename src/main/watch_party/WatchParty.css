@@ -1,0 +1,422 @@
+/* Copyright (c) 2026. */
+
+.page {
+  background:
+    radial-gradient(circle at top left, rgb(41 68 129 / 35%), transparent 36%),
+    linear-gradient(180deg, #09111f 0%, #111827 42%, #172031 100%);
+  color: #f6f7fb;
+  isolation: isolate;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 1rem;
+  position: relative;
+}
+
+.page::before {
+  background:
+    radial-gradient(circle at top left, rgb(41 68 129 / 35%), transparent 36%),
+    linear-gradient(180deg, #09111f 0%, #111827 42%, #172031 100%);
+  content: '';
+  inset: 0;
+  position: fixed;
+  z-index: -1;
+}
+
+.watchPartyBody {
+  background:
+    radial-gradient(circle at top left, rgb(41 68 129 / 35%), transparent 36%),
+    linear-gradient(180deg, #09111f 0%, #111827 42%, #172031 100%);
+}
+
+.hero {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+  margin: 0 auto;
+  max-width: 1200px;
+}
+
+.eyebrow {
+  color: #77c3ff;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  margin-bottom: 0.6rem;
+  text-transform: uppercase;
+}
+
+.title {
+  font-size: clamp(2.2rem, 7vw, 4.4rem);
+  font-weight: 800;
+  line-height: 1;
+  margin: 0;
+}
+
+.lead {
+  color: #d0d7e6;
+  font-size: 1.1rem;
+  line-height: 1.65;
+  margin-top: 1rem;
+  max-width: 48rem;
+}
+
+.heroCard,
+.panel,
+.mediaCard,
+.roomGateCard {
+  backdrop-filter: blur(12px);
+  background: rgb(12 18 31 / 82%);
+  border: 1px solid rgb(255 255 255 / 10%);
+  border-radius: 1.1rem;
+  box-shadow: 0 18px 48px rgb(0 0 0 / 22%);
+}
+
+.heroCard,
+.panel,
+.roomGateCard {
+  padding: 1rem;
+}
+
+.helperText,
+.sectionBody,
+.mediaDescription,
+.participantMeta {
+  color: #bfc9da;
+  line-height: 1.55;
+}
+
+.banner {
+  border-radius: 0.9rem;
+  margin: 1rem auto 0;
+  max-width: 1200px;
+  padding: 0.9rem 1rem;
+}
+
+.errorBanner {
+  background: rgb(224 73 73 / 18%);
+  border: 1px solid rgb(255 122 122 / 35%);
+  color: #ffd0d0;
+}
+
+.successBanner {
+  background: rgb(59 176 120 / 18%);
+  border: 1px solid rgb(79 204 148 / 28%);
+  color: #d9ffeb;
+}
+
+.section {
+  margin: 1.2rem auto 0;
+  max-width: 1200px;
+}
+
+.roomSection {
+  max-width: 1440px;
+}
+
+.sectionHeader {
+  align-items: center;
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+  margin-bottom: 0.85rem;
+}
+
+.sectionTitle {
+  font-size: 1.8rem;
+  font-weight: 700;
+  margin: 0;
+}
+
+.fieldGrid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.actionsRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.mediaGrid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+}
+
+.mediaCard {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1rem;
+}
+
+.mediaHeader {
+  align-items: flex-start;
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+}
+
+.mediaTitle {
+  font-size: 1.15rem;
+  font-weight: 700;
+  margin: 0;
+}
+
+.mediaMeta {
+  color: #8da1bf;
+  font-size: 0.92rem;
+  margin-top: 0.3rem;
+}
+
+.detailList {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.detailList div {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.detailList dt {
+  color: #77c3ff;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.detailList dd {
+  color: #f6f7fb;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.cardActions,
+.inlineForm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.inlineForm :global(.input) {
+  flex: 1 1 220px;
+}
+
+.roomGate {
+  display: flex;
+  justify-content: center;
+  margin-top: 1.2rem;
+}
+
+.roomGateCard {
+  max-width: 480px;
+  width: 100%;
+}
+
+.roomTopBar {
+  align-items: center;
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+}
+
+.connectionPill {
+  background: rgb(119 195 255 / 12%);
+  border: 1px solid rgb(119 195 255 / 28%);
+  border-radius: 999px;
+  color: #bde3ff;
+  font-size: 0.9rem;
+  font-weight: 700;
+  padding: 0.45rem 0.85rem;
+}
+
+.roomLayout {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.playerColumn {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.playerShell {
+  background: #02060d;
+  border: 1px solid rgb(255 255 255 / 10%);
+  border-radius: 1.2rem;
+  box-shadow: 0 24px 60px rgb(0 0 0 / 32%);
+  overflow: hidden;
+}
+
+.videoPlayer {
+  aspect-ratio: 16 / 9;
+  background: #000;
+  display: block;
+  width: 100%;
+}
+
+.roomSummary {
+  display: grid;
+  gap: 1rem;
+}
+
+.tabSection {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.tabList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.tabButton {
+  align-items: center;
+  background: rgb(255 255 255 / 5%);
+  border: 1px solid rgb(255 255 255 / 10%);
+  border-radius: 999px;
+  color: #d7e7ff;
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-weight: 700;
+  gap: 0.55rem;
+  padding: 0.7rem 1rem;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease,
+    transform 120ms ease;
+}
+
+.tabButton:hover {
+  background: rgb(119 195 255 / 12%);
+  border-color: rgb(119 195 255 / 28%);
+  transform: translateY(-1px);
+}
+
+.activeTabButton {
+  background: linear-gradient(135deg, rgb(57 136 224 / 42%), rgb(87 214 181 / 26%));
+  border-color: rgb(119 195 255 / 48%);
+  color: #fff;
+}
+
+.tabBadge {
+  background: rgb(255 255 255 / 14%);
+  border-radius: 999px;
+  font-size: 0.78rem;
+  min-width: 1.5rem;
+  padding: 0.08rem 0.42rem;
+  text-align: center;
+}
+
+.tabPanel {
+  min-height: 220px;
+}
+
+.tabPanel > div {
+  display: grid;
+  gap: 1rem;
+}
+
+.statGrid {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.statCard {
+  background: rgb(255 255 255 / 5%);
+  border: 1px solid rgb(255 255 255 / 7%);
+  border-radius: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.9rem;
+}
+
+.statLabel {
+  color: #8da1bf;
+  font-size: 0.85rem;
+}
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.participantList {
+  display: grid;
+  gap: 0.75rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.participantItem {
+  align-items: center;
+  background: rgb(255 255 255 / 4%);
+  border: 1px solid rgb(255 255 255 / 7%);
+  border-radius: 0.9rem;
+  display: flex;
+  justify-content: space-between;
+  padding: 0.8rem;
+}
+
+@media only screen and (max-width: 960px) {
+  .hero,
+  .roomLayout {
+    grid-template-columns: 1fr;
+  }
+
+  .statGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media only screen and (max-width: 640px) {
+  .page {
+    padding: 0.75rem;
+  }
+
+  .fieldGrid,
+  .sectionHeader,
+  .mediaHeader,
+  .roomTopBar {
+    grid-template-columns: 1fr;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .sectionTitle {
+    font-size: 1.5rem;
+  }
+
+  .title {
+    font-size: 2.3rem;
+  }
+
+  .inlineForm,
+  .cardActions,
+  .actionsRow {
+    flex-direction: column;
+  }
+
+  .tabButton {
+    justify-content: center;
+    width: 100%;
+  }
+
+  .tabPanel {
+    min-height: 0;
+  }
+}

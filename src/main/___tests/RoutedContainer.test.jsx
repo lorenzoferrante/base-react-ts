@@ -3,8 +3,8 @@ import * as React from 'react'
 import { mount } from 'enzyme'
 import { BrowserRouter, MemoryRouter } from 'react-router-dom'
 
-import { Home } from '../home/Home'
 import { RoutedContainer } from '../RoutedContainer'
+import { WatchPartyHome } from '../watch_party/WatchPartyHome'
 
 describe('RoutedContainer tests', () => {
   beforeEach(() => {
@@ -19,6 +19,9 @@ describe('RoutedContainer tests', () => {
         )
         /* eslint-enable no-invalid-this */
       })
+    window.fetch = jasmine.createSpy('fetch')
+      .and
+      .returnValue(new Promise(() => {}))
   })
 
   it('should render Main component', () => {
@@ -28,6 +31,6 @@ describe('RoutedContainer tests', () => {
       </MemoryRouter>
     )
 
-    expect(main.contains(Home)).toBe(true)
+    expect(main.contains(WatchPartyHome)).toBe(true)
   })
 })

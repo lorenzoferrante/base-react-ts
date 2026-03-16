@@ -15,3 +15,5 @@ theqtapp.pro.user
 *.sublime-project
 *.sublime-workspace
 .idea/
+server/storage/*
+!server/storage/.gitkeep
