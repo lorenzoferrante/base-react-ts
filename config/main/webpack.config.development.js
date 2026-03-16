@@ -11,7 +11,11 @@ module.exports = merge(common.config, {
     disableHostCheck: true,
     host: '0.0.0.0',
     proxy: {
-      '/api': 'http://localhost:3080'
+      '/api': {
+        target: 'http://localhost:3080',
+        proxyTimeout: 1000 * 60 * 60 * 4,
+        timeout: 1000 * 60 * 60 * 4
+      }
     }
   },
   output: {

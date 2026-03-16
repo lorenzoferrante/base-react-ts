@@ -22,6 +22,8 @@ function formatDate(value: string): string {
   return new Date(value).toLocaleString()
 }
 
+const RECONNECTING_MESSAGE = 'Trying to reconnect to the room...'
+
 export function PartyRoom(): React.ReactElement {
   const { partyId } = useParams<{ partyId: string }>()
   const storedName = getStoredDisplayName().trim()
@@ -39,6 +41,8 @@ export function PartyRoom(): React.ReactElement {
   const streamRef = React.useRef<EventSource | null>(null)
   const partyRef = React.useRef<PartyState | null>(null)
   const clientIdRef = React.useRef('')
+  const displayNameRef = React.useRef(displayName)
+  const joiningRef = React.useRef(false)
   const suppressEventsRef = React.useRef(false)
   const releaseTimerRef = React.useRef<number | null>(null)
 
@@ -58,6 +62,14 @@ export function PartyRoom(): React.ReactElement {
       suppressEventsRef.current = false
     }, 350)
   }
+
+  const clearReconnectNotice = React.useCallback((): void => {
+    setInfoMessage(currentMessage =>
+      currentMessage === RECONNECTING_MESSAGE
+        ? ''
+        : currentMessage
+    )
+  }, [])
 
   const syncVideoToParty = React.useCallback(async (): Promise<void> => {
     const activeParty = partyRef.current
@@ -104,6 +116,7 @@ export function PartyRoom(): React.ReactElement {
 
   const handleJoin = React.useCallback(async (requestedName: string): Promise<void> => {
     const nextDisplayName = requestedName.trim() || createGuestName()
+    joiningRef.current = true
     setJoining(true)
     setErrorMessage('')
     setInfoMessage('')
@@ -111,6 +124,7 @@ export function PartyRoom(): React.ReactElement {
 
     try {
       storeDisplayName(nextDisplayName)
+      displayNameRef.current = nextDisplayName
       setDisplayName(nextDisplayName)
 
       const joinedParty = await joinWatchParty(partyId, nextDisplayName)
@@ -128,11 +142,19 @@ export function PartyRoom(): React.ReactElement {
         joinedParty.clientId,
         nextParty => {
           setConnected(true)
+          clearReconnectNotice()
           setPartyState(nextParty)
         },
-        () => {
+        isClosed => {
           setConnected(false)
-          setInfoMessage('Trying to reconnect to the room...')
+          setInfoMessage(RECONNECTING_MESSAGE)
+          if (isClosed && !joiningRef.current) {
+            void handleJoin(displayNameRef.current)
+          }
+        },
+        () => {
+          setConnected(true)
+          clearReconnectNotice()
         }
       )
     }
@@ -140,15 +162,20 @@ export function PartyRoom(): React.ReactElement {
       setErrorMessage(error.message)
     }
     finally {
+      joiningRef.current = false
       setJoining(false)
     }
-  }, [ partyId ])
+  }, [ clearReconnectNotice, partyId ])
 
   React.useEffect(() => {
     if (storedName.length > 0) {
       void handleJoin(storedName)
     }
   }, [ handleJoin, storedName ])
+
+  React.useEffect(() => {
+    displayNameRef.current = displayName
+  }, [ displayName ])
 
   React.useEffect(() => {
     if (party) {

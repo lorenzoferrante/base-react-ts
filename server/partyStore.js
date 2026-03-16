@@ -2,6 +2,7 @@ const { randomUUID } = require('crypto')
 
 const PARTY_TTL_MS = 1000 * 60 * 60 * 12
 const PING_INTERVAL_MS = 15000
+const DISCONNECT_GRACE_MS = 1000 * 60 * 5
 
 const parties = new Map()
 
@@ -46,11 +47,43 @@ function touchParty(party) {
   party.updatedAt = new Date().toISOString()
 }
 
+function clearDisconnectTimer(participant) {
+  if (!participant || !participant.__disconnectTimer) {
+    return
+  }
+
+  clearTimeout(participant.__disconnectTimer)
+  participant.__disconnectTimer = null
+}
+
+function scheduleParticipantRemoval(party, clientId) {
+  const participant = party.participants.get(clientId)
+  if (!participant) {
+    return
+  }
+
+  clearDisconnectTimer(participant)
+  participant.__disconnectTimer = setTimeout(() => {
+    const activeParticipant = party.participants.get(clientId)
+    if (!activeParticipant || party.streams.has(clientId)) {
+      return
+    }
+
+    clearDisconnectTimer(activeParticipant)
+    party.participants.delete(clientId)
+    touchParty(party)
+    publishState(party)
+  }, DISCONNECT_GRACE_MS)
+}
+
 function pruneParties() {
   const now = Date.now()
   for (const [partyId, party] of parties.entries()) {
     const ageMs = now - Date.parse(party.updatedAt)
     if (party.streams.size === 0 && ageMs > PARTY_TTL_MS) {
+      for (const participant of party.participants.values()) {
+        clearDisconnectTimer(participant)
+      }
       parties.delete(partyId)
     }
   }
@@ -109,7 +142,8 @@ function joinParty(partyId, displayName) {
   const participant = {
     clientId: randomUUID(),
     displayName: sanitizeDisplayName(displayName),
-    joinedAt: new Date().toISOString()
+    joinedAt: new Date().toISOString(),
+    __disconnectTimer: null
   }
   party.participants.set(participant.clientId, participant)
   touchParty(party)
@@ -122,7 +156,8 @@ function joinParty(partyId, displayName) {
 }
 
 function disconnectClient(party, clientId, stream) {
-  if (!party.participants.has(clientId)) {
+  const participant = party.participants.get(clientId)
+  if (!participant) {
     return
   }
 
@@ -136,16 +171,21 @@ function disconnectClient(party, clientId, stream) {
     party.streams.delete(clientId)
   }
 
-  party.participants.delete(clientId)
+  clearDisconnectTimer(participant)
+  scheduleParticipantRemoval(party, clientId)
   touchParty(party)
-  publishState(party)
 }
 
 function connectPartyStream(partyId, clientId, response) {
   const party = getParty(partyId)
-  if (!party || !party.participants.has(clientId)) {
+  const participant = party
+    ? party.participants.get(clientId)
+    : null
+  if (!party || !participant) {
     return null
   }
+
+  clearDisconnectTimer(participant)
 
   const previousStream = party.streams.get(clientId)
   if (previousStream) {

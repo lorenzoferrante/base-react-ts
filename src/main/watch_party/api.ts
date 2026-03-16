@@ -150,15 +150,19 @@ export function openPartyStream(
   partyId: string,
   clientId: string,
   onMessage: (party: PartyState) => void,
-  onError: () => void
+  onError: (isClosed: boolean) => void,
+  onOpen: () => void = () => {}
 ): EventSource {
   const source = new EventSource(buildApiUrl(`/api/parties/${partyId}/events?clientId=${encodeURIComponent(clientId)}`))
+  source.onopen = () => {
+    onOpen()
+  }
   source.onmessage = event => {
     const party = withAbsolutePartyMedia(JSON.parse(event.data))
     onMessage(party)
   }
   source.onerror = () => {
-    onError()
+    onError(source.readyState === EventSource.CLOSED)
   }
   return source
 }

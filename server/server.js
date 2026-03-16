@@ -27,6 +27,9 @@ const {
 } = require('./partyStore')
 
 let server
+const STREAM_REQUEST_TIMEOUT_MS = 1000 * 60 * 60 * 4
+const KEEP_ALIVE_TIMEOUT_MS = 1000 * 65
+const HEADERS_TIMEOUT_MS = 1000 * 66
 
 function setCorsHeaders(response) {
   response.setHeader('Access-Control-Allow-Origin', '*')
@@ -245,6 +248,77 @@ function parseByteRange(rangeHeader, size) {
   }
 }
 
+function pipeStreamToResponse(request, response, stream) {
+  return new Promise((resolve, reject) => {
+    let settled = false
+
+    function cleanup() {
+      request.off('aborted', handleAbort)
+      response.off('close', handleClose)
+      response.off('finish', handleFinish)
+      response.off('error', handleError)
+      stream.off('error', handleError)
+    }
+
+    function settle(callback) {
+      if (settled) {
+        return
+      }
+
+      settled = true
+      cleanup()
+      callback()
+    }
+
+    function handleAbort() {
+      settle(() => {
+        if (!stream.destroyed) {
+          stream.destroy()
+        }
+        resolve()
+      })
+    }
+
+    function handleClose() {
+      if (response.writableEnded) {
+        settle(resolve)
+        return
+      }
+
+      handleAbort()
+    }
+
+    function handleFinish() {
+      settle(resolve)
+    }
+
+    function handleError(error) {
+      settle(() => {
+        if (!stream.destroyed) {
+          stream.destroy(error)
+        }
+
+        if (!response.headersSent && !response.writableEnded && !response.destroyed) {
+          reject(error)
+          return
+        }
+
+        if (!response.destroyed) {
+          response.destroy(error)
+        }
+        resolve()
+      })
+    }
+
+    request.on('aborted', handleAbort)
+    response.on('close', handleClose)
+    response.on('finish', handleFinish)
+    response.on('error', handleError)
+    stream.on('error', handleError)
+    stream.pipe(response)
+  })
+}
+
 async function serveFile(request, response, storedFile, ranged = false) {
   try {
     const stats = await fs.stat(storedFile.absolutePath)
@@ -265,14 +339,22 @@ async function serveFile(request, response, storedFile, ranged = false) {
         response.statusCode = 206
         response.setHeader('Content-Length', parsedRange.end - parsedRange.start + 1)
         response.setHeader('Content-Range', `bytes ${parsedRange.start}-${parsedRange.end}/${stats.size}`)
-        createReadStream(storedFile.absolutePath, parsedRange).pipe(response)
+        await pipeStreamToResponse(
+          request,
+          response,
+          createReadStream(storedFile.absolutePath, parsedRange)
+        )
         return
       }
     }
 
     response.statusCode = 200
     response.setHeader('Content-Length', stats.size)
-    createReadStream(storedFile.absolutePath).pipe(response)
+    await pipeStreamToResponse(
+      request,
+      response,
+      createReadStream(storedFile.absolutePath)
+    )
   }
   catch (error) {
     if (error.code === 'ENOENT') {
@@ -438,15 +520,18 @@ async function routeRequest(request, response) {
   if (request.method === 'GET' && partyEventsMatch.test(requestUrl.pathname)) {
     const partyId = readPartyId(requestUrl, partyEventsMatch)
     const clientId = String(requestUrl.searchParams.get('clientId') || '')
+    const party = connectPartyStream(partyId, clientId, response)
+    if (!party) {
+      sendError(response, 404, 'Party or participant not found.')
+      return
+    }
     response.statusCode = 200
     setCorsHeaders(response)
     response.setHeader('Cache-Control', 'no-cache, no-transform')
     response.setHeader('Connection', 'keep-alive')
     response.setHeader('Content-Type', 'text/event-stream')
-    const party = connectPartyStream(partyId, clientId, response)
-    if (!party) {
-      sendError(response, 404, 'Party or participant not found.')
-      return
+    if (typeof response.flushHeaders === 'function') {
+      response.flushHeaders()
     }
     response.write(`data: ${JSON.stringify(party)}\n\n`)
     return
@@ -490,7 +575,11 @@ function startServer(port) {
               .catch(error => {
                 sendError(response, 500, error)
               })
-          }).listen(port, () => {
+          })
+          server.requestTimeout = STREAM_REQUEST_TIMEOUT_MS
+          server.keepAliveTimeout = KEEP_ALIVE_TIMEOUT_MS
+          server.headersTimeout = HEADERS_TIMEOUT_MS
+          server.listen(port, () => {
             resolve(server.address().port)
           })
         }
