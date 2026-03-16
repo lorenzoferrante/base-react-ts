@@ -1,0 +1,31 @@
+(node:88375) [DEP0060] DeprecationWarning: The `util._extend` API is deprecated. Please use Object.assign() instead.
+[HPM] Error occurred while trying to proxy request /api/media/6d25f91f-1e95-4edf-98cd-5fdb32206865/video from pookieparty.ngrok.app to http://localhost:3080 (ETIMEDOUT) (https://nodejs.org/api/errors.html#errors_common_system_errors)
+[HPM] Error occurred while trying to proxy request /api/media/6d25f91f-1e95-4edf-98cd-5fdb32206865/video from pookieparty.ngrok.app to http://localhost:3080 (ETIMEDOUT) (https://nodejs.org/api/errors.html#errors_common_system_errors)
+[HPM] Error occurred while trying to proxy request /api/media/6d25f91f-1e95-4edf-98cd-5fdb32206865/video from pookieparty.ngrok.app to http://localhost:3080 (ETIMEDOUT) (https://nodejs.org/api/errors.html#errors_common_system_errors)
+[HPM] Error occurred while trying to proxy request /api/media/6d25f91f-1e95-4edf-98cd-5fdb32206865/video from pookieparty.ngrok.app to http://localhost:3080 (ETIMEDOUT) (https://nodejs.org/api/errors.html#errors_common_system_errors)
+[HPM] Error occurred while trying to proxy request /api/media/6d25f91f-1e95-4edf-98cd-5fdb32206865/video from pookieparty.ngrok.app to http://localhost:3080 (ETIMEDOUT) (https://nodejs.org/api/errors.html#errors_common_system_errors)
+[HPM] Error occurred while trying to proxy request /api/media/6d25f91f-1e95-4edf-98cd-5fdb32206865/video from pookieparty.ngrok.app to http://localhost:3080 (ETIMEDOUT) (https://nodejs.org/api/errors.html#errors_common_system_errors)
+[HPM] Error occurred while trying to proxy request /api/parties/28498529-aea7-4a4f-9721-81f38ddc76f8/control from pookieparty.ngrok.app to http://localhost:3080 (ETIMEDOUT) (https://nodejs.org/api/errors.html#errors_common_system_errors)
+[HPM] Error occurred while trying to proxy request /api/media/6d25f91f-1e95-4edf-98cd-5fdb32206865/video from pookieparty.ngrok.app to http://localhost:3080 (ETIMEDOUT) (https://nodejs.org/api/errors.html#errors_common_system_errors)
+[HPM] Error occurred while trying to proxy request /api/parties/28498529-aea7-4a4f-9721-81f38ddc76f8/control from pookieparty.ngrok.app to http://localhost:3080 (ETIMEDOUT) (https://nodejs.org/api/errors.html#errors_common_system_errors)
+[HPM] Error occurred while trying to proxy request /api/media/6d25f91f-1e95-4edf-98cd-5fdb32206865/video from pookieparty.ngrok.app to http://localhost:3080 (ETIMEDOUT) (https://nodejs.org/api/errors.html#errors_common_system_errors)
+[HPM] Error occurred while trying to proxy request /api/media/6d25f91f-1e95-4edf-98cd-5fdb32206865/video from pookieparty.ngrok.app to http://localhost:3080 (ETIMEDOUT) (https://nodejs.org/api/errors.html#errors_common_system_errors)
+[HPM] Error occurred while trying to proxy request /api/parties/28498529-aea7-4a4f-9721-81f38ddc76f8/control from pookieparty.ngrok.app to http://localhost:3080 (ETIMEDOUT) (https://nodejs.org/api/errors.html#errors_common_system_errors)
+[HPM] Error occurred while trying to proxy request /api/media/6d25f91f-1e95-4edf-98cd-5fdb32206865/video from pookieparty.ngrok.app to http://localhost:3080 (ETIMEDOUT) (https://nodejs.org/api/errors.html#errors_common_system_errors)
+[HPM] Error occurred while trying to proxy request /api/media/6d25f91f-1e95-4edf-98cd-5fdb32206865/video from pookieparty.ngrok.app to http://localhost:3080 (ETIMEDOUT) (https://nodejs.org/api/errors.html#errors_common_system_errors)
+[HPM] Error occurred while trying to proxy request /api/media/6d25f91f-1e95-4edf-98cd-5fdb32206865/video from pookieparty.ngrok.app to http://localhost:3080 (ETIMEDOUT) (https://nodejs.org/api/errors.html#errors_common_system_errors)
+[HPM] Error occurred while trying to proxy request /api/media/6d25f91f-1e95-4edf-98cd-5fdb32206865/video from pookieparty.ngrok.app to http://localhost:3080 (ETIMEDOUT) (https://nodejs.org/api/errors.html#errors_common_system_errors)
+
+
+
+
+00:12:35.639 CET GET  /api/parties/e0e4eb56-a31d-4edd-b591-0e97de233012/events  502 Bad Gateway
+00:11:13.955 CET GET  /api/media/6d25f91f-1e95-4edf-98cd-5fdb32206865/video     206 Partial Content
+00:11:13.431 CET POST /api/parties/e0e4eb56-a31d-4edd-b591-0e97de233012/control 200 OK
+00:11:09.759 CET GET  /api/media/6d25f91f-1e95-4edf-98cd-5fdb32206865/video     206 Partial Content
+00:11:04.707 CET GET  /api/media/6d25f91f-1e95-4edf-98cd-5fdb32206865/video     206 Partial Content
+00:10:59.689 CET GET  /api/media/6d25f91f-1e95-4edf-98cd-5fdb32206865/video     206 Partial Content
+00:10:53.988 CET GET  /api/media/6d25f91f-1e95-4edf-98cd-5fdb32206865/video     206 Partial Content
+00:10:48.456 CET GET  /api/media/6d25f91f-1e95-4edf-98cd-5fdb32206865/video     206 Partial Content
+00:10:43.251 CET GET  /api/media/6d25f91f-1e95-4edf-98cd-5fdb32206865/video     206 Partial Content
+00:10:39.721 CET GET  /api/media/6d25f91f-1e95-4edf-98cd-5fdb32206865/video     206 Partial Content
