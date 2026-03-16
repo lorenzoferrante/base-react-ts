@@ -59,6 +59,14 @@ export function WatchPartyHome(): React.ReactElement {
     void refreshMediaLibrary()
   }, [ refreshMediaLibrary ])
 
+  React.useEffect(() => {
+    document.body.classList.add(styles.watchPartyBody)
+
+    return () => {
+      document.body.classList.remove(styles.watchPartyBody)
+    }
+  }, [])
+
   function updateDisplayName(nextName: string): void {
     setDisplayName(nextName)
     storeDisplayName(nextName)

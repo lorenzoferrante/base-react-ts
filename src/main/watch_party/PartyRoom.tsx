@@ -23,6 +23,14 @@ function formatDate(value: string): string {
 }
 
 const RECONNECTING_MESSAGE = 'Trying to reconnect to the room...'
+const ROOM_TABS = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'invite', label: 'Invite' },
+  { id: 'details', label: 'Room details' },
+  { id: 'participants', label: 'Participants' }
+] as const
+
+type RoomTab = typeof ROOM_TABS[number]['id']
 
 export function PartyRoom(): React.ReactElement {
   const { partyId } = useParams<{ partyId: string }>()
@@ -36,6 +44,7 @@ export function PartyRoom(): React.ReactElement {
   const [ infoMessage, setInfoMessage ] = React.useState('')
   const [ copyMessage, setCopyMessage ] = React.useState('')
   const [ connected, setConnected ] = React.useState(false)
+  const [ activeTab, setActiveTab ] = React.useState<RoomTab>('overview')
 
   const videoRef = React.useRef<HTMLVideoElement | null>(null)
   const streamRef = React.useRef<EventSource | null>(null)
@@ -174,6 +183,14 @@ export function PartyRoom(): React.ReactElement {
   }, [ handleJoin, storedName ])
 
   React.useEffect(() => {
+    document.body.classList.add(styles.watchPartyBody)
+
+    return () => {
+      document.body.classList.remove(styles.watchPartyBody)
+    }
+  }, [])
+
+  React.useEffect(() => {
     displayNameRef.current = displayName
   }, [ displayName ])
 
@@ -279,7 +296,7 @@ export function PartyRoom(): React.ReactElement {
 
   return (
     <div className={styles.page}>
-      <section className={styles.section}>
+      <section className={`${styles.section} ${styles.roomSection}`}>
         <div className={styles.roomTopBar}>
           <Link to='/' className='button is-light'>Library</Link>
           <div className={styles.connectionPill}>
@@ -326,90 +343,124 @@ export function PartyRoom(): React.ReactElement {
                     )}
                   </video>
                 </div>
-
-                <div className={styles.roomSummary}>
-                  <div>
-                    <p className={styles.eyebrow}>Now watching</p>
-                    <h1 className={styles.sectionTitle}>{party.media.title}</h1>
-                    <p className={styles.sectionBody}>
-                      {party.media.description || 'No description provided for this media.'}
-                    </p>
+                <div className={styles.tabSection}>
+                  <div className={styles.tabList} role='tablist' aria-label='Watch party details'>
+                    {ROOM_TABS.map(tab => (
+                      <button
+                        key={tab.id}
+                        type='button'
+                        role='tab'
+                        id={`room-tab-${tab.id}`}
+                        aria-controls={`room-panel-${tab.id}`}
+                        aria-selected={activeTab === tab.id}
+                        className={`${styles.tabButton} ${activeTab === tab.id ? styles.activeTabButton : ''}`}
+                        onClick={() => setActiveTab(tab.id)}
+                      >
+                        {tab.label}
+                        {tab.id === 'participants' && (
+                          <span className={styles.tabBadge}>{party.participants.length}</span>
+                        )}
+                      </button>
+                    ))}
                   </div>
 
-                  <div className={styles.statGrid}>
-                    <div className={styles.statCard}>
-                      <span className={styles.statLabel}>State</span>
-                      <strong>{party.playback.paused ? 'Paused' : 'Playing'}</strong>
-                    </div>
-                    <div className={styles.statCard}>
-                      <span className={styles.statLabel}>Position</span>
-                      <strong>{formatDuration(currentPlaybackTime(party.playback))}</strong>
-                    </div>
-                    <div className={styles.statCard}>
-                      <span className={styles.statLabel}>Last action</span>
-                      <strong>{party.playback.lastActionBy ? `${party.playback.lastAction} by ${party.playback.lastActionBy}` : 'Waiting for playback'}</strong>
-                    </div>
+                  <div
+                    id={`room-panel-${activeTab}`}
+                    role='tabpanel'
+                    aria-labelledby={`room-tab-${activeTab}`}
+                    className={`${styles.panel} ${styles.tabPanel}`}
+                  >
+                    {activeTab === 'overview' && (
+                      <div className={styles.roomSummary}>
+                        <div>
+                          <p className={styles.eyebrow}>Now watching</p>
+                          <h1 className={styles.sectionTitle}>{party.media.title}</h1>
+                          <p className={styles.sectionBody}>
+                            {party.media.description || 'No description provided for this media.'}
+                          </p>
+                        </div>
+
+                        <div className={styles.statGrid}>
+                          <div className={styles.statCard}>
+                            <span className={styles.statLabel}>State</span>
+                            <strong>{party.playback.paused ? 'Paused' : 'Playing'}</strong>
+                          </div>
+                          <div className={styles.statCard}>
+                            <span className={styles.statLabel}>Position</span>
+                            <strong>{formatDuration(currentPlaybackTime(party.playback))}</strong>
+                          </div>
+                          <div className={styles.statCard}>
+                            <span className={styles.statLabel}>Last action</span>
+                            <strong>{party.playback.lastActionBy ? `${party.playback.lastAction} by ${party.playback.lastActionBy}` : 'Waiting for playback'}</strong>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {activeTab === 'invite' && (
+                      <div>
+                        <p className={styles.eyebrow}>Invite others</p>
+                        <h2 className={styles.mediaTitle}>Share this public URL</h2>
+                        <input className='input' readOnly value={inviteUrl} />
+                        <div className={styles.actionsRow}>
+                          <button className='button is-link is-light' onClick={() => void copyInviteLink()}>
+                            Copy invite link
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {activeTab === 'details' && (
+                      <div>
+                        <p className={styles.eyebrow}>Room details</p>
+                        <dl className={styles.detailList}>
+                          <div>
+                            <dt>Party ID</dt>
+                            <dd>{party.id}</dd>
+                          </div>
+                          <div>
+                            <dt>Joined as</dt>
+                            <dd>{displayName}</dd>
+                          </div>
+                          <div>
+                            <dt>Created</dt>
+                            <dd>{formatDate(party.createdAt)}</dd>
+                          </div>
+                          <div>
+                            <dt>Subtitle</dt>
+                            <dd>{party.media.subtitleOriginalName || 'No subtitle uploaded'}</dd>
+                          </div>
+                        </dl>
+                      </div>
+                    )}
+
+                    {activeTab === 'participants' && (
+                      <div>
+                        <div className={styles.sectionHeader}>
+                          <div>
+                            <p className={styles.eyebrow}>Participants</p>
+                            <h2 className={styles.mediaTitle}>{party.participants.length} viewer{party.participants.length === 1 ? '' : 's'}</h2>
+                          </div>
+                        </div>
+
+                        <ul className={styles.participantList}>
+                          {party.participants.map(participant => (
+                            <li key={participant.clientId} className={styles.participantItem}>
+                              <div>
+                                <strong>{participant.displayName}</strong>
+                                <div className={styles.participantMeta}>Joined {formatDate(participant.joinedAt)}</div>
+                              </div>
+                              {participant.clientId === clientId && (
+                                <span className='tag is-primary is-light'>You</span>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
-
-              <aside className={styles.sidebar}>
-                <div className={styles.panel}>
-                  <p className={styles.eyebrow}>Invite others</p>
-                  <h2 className={styles.mediaTitle}>Share this public URL</h2>
-                  <input className='input' readOnly value={inviteUrl} />
-                  <div className={styles.actionsRow}>
-                    <button className='button is-link is-light' onClick={() => void copyInviteLink()}>
-                      Copy invite link
-                    </button>
-                  </div>
-                </div>
-
-                <div className={styles.panel}>
-                  <p className={styles.eyebrow}>Room details</p>
-                  <dl className={styles.detailList}>
-                    <div>
-                      <dt>Party ID</dt>
-                      <dd>{party.id}</dd>
-                    </div>
-                    <div>
-                      <dt>Joined as</dt>
-                      <dd>{displayName}</dd>
-                    </div>
-                    <div>
-                      <dt>Created</dt>
-                      <dd>{formatDate(party.createdAt)}</dd>
-                    </div>
-                    <div>
-                      <dt>Subtitle</dt>
-                      <dd>{party.media.subtitleOriginalName || 'No subtitle uploaded'}</dd>
-                    </div>
-                  </dl>
-                </div>
-
-                <div className={styles.panel}>
-                  <div className={styles.sectionHeader}>
-                    <div>
-                      <p className={styles.eyebrow}>Participants</p>
-                      <h2 className={styles.mediaTitle}>{party.participants.length} viewer{party.participants.length === 1 ? '' : 's'}</h2>
-                    </div>
-                  </div>
-
-                  <ul className={styles.participantList}>
-                    {party.participants.map(participant => (
-                      <li key={participant.clientId} className={styles.participantItem}>
-                        <div>
-                          <strong>{participant.displayName}</strong>
-                          <div className={styles.participantMeta}>Joined {formatDate(participant.joinedAt)}</div>
-                        </div>
-                        {participant.clientId === clientId && (
-                          <span className='tag is-primary is-light'>You</span>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </aside>
             </div>
           </React.Fragment>
         )}
