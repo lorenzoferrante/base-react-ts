@@ -152,6 +152,14 @@ final class APIManager {
     var isPlayerPaused: Bool {
         player.timeControlStatus == .paused
     }
+
+    var synchronizedPlaybackSettlingDelay: TimeInterval {
+#if os(iOS)
+        1.2
+#else
+        0.8
+#endif
+    }
     
     func expectedPlaybackTime(for playback: PartyPlaybackState, now: TimeInterval = Date().timeIntervalSince1970) -> TimeInterval {
         let baseTime = max(0, playback.currentTime)
@@ -181,8 +189,22 @@ final class APIManager {
         }
     }
 
+    func keepPlaybackAligned(
+        with playback: PartyPlaybackState,
+        seekThreshold: TimeInterval = 0.75,
+        resetDelay: TimeInterval? = nil
+    ) {
+        guard playbackNeedsCorrection(playback, seekThreshold: seekThreshold) else {
+            return
+        }
+
+        applySynchronizedPlaybackUpdate(resetDelay: resetDelay ?? synchronizedPlaybackSettlingDelay) {
+            synchronizePlayback(with: playback)
+        }
+    }
+
     func applySynchronizedPlaybackUpdate(
-        resetDelay: TimeInterval = 0.8,
+        resetDelay: TimeInterval? = nil,
         _ updates: () throws -> Void
     ) rethrows {
         synchronizedPlaybackResetTask?.cancel()
@@ -190,7 +212,7 @@ final class APIManager {
 
         defer {
             synchronizedPlaybackResetTask = Task { @MainActor [weak self] in
-                let delay = max(resetDelay, 0)
+                let delay = max(resetDelay ?? self?.synchronizedPlaybackSettlingDelay ?? 0, 0)
                 let nanoseconds = UInt64(delay * 1_000_000_000)
                 try? await Task.sleep(nanoseconds: nanoseconds)
                 self?.isApplyingSynchronizedPlaybackUpdate = false
@@ -352,6 +374,18 @@ final class APIManager {
     
     private func escapedPathComponent(_ value: String) -> String {
         value.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? value
+    }
+
+    private func playbackNeedsCorrection(
+        _ playback: PartyPlaybackState,
+        seekThreshold: TimeInterval
+    ) -> Bool {
+        if isPlayerPaused != playback.paused {
+            return true
+        }
+
+        let expectedTime = expectedPlaybackTime(for: playback)
+        return abs(currentPlaybackTime - expectedTime) > seekThreshold
     }
     
     private static func makeJSONDecoder() -> JSONDecoder {

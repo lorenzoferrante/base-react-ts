@@ -22,6 +22,7 @@ final class PartySubtitleController {
     private var cues: [Cue] = []
     private var timeObserverToken: Any?
     private var currentMediaID: String?
+    private var lastLoggedCueText: String?
 
     private(set) var currentText: String?
 
@@ -39,21 +40,40 @@ final class PartySubtitleController {
         stop()
         currentMediaID = media.id
 
-        guard let subtitleURL = try? apiManager.subtitleURL(for: media) else {
+        let subtitleURL: URL
+        do {
+            guard let resolvedURL = try apiManager.subtitleURL(for: media) else {
+                log("No subtitle URL configured for media \(media.id).")
+                return
+            }
+            subtitleURL = resolvedURL
+        } catch {
+            log("Failed to build subtitle URL for media \(media.id): \(error.localizedDescription)")
             return
         }
 
+        log("Subtitle download URL: \(subtitleURL.absoluteString)")
+
         do {
-            let (data, _) = try await apiManager.session.data(from: subtitleURL)
+            let (data, response) = try await apiManager.session.data(from: subtitleURL)
+            if let httpResponse = response as? HTTPURLResponse {
+                log("Subtitle fetch status: \(httpResponse.statusCode)")
+                guard (200 ..< 300).contains(httpResponse.statusCode) else {
+                    return
+                }
+            }
+
             guard let content = String(data: data, encoding: .utf8) else {
+                log("Subtitle payload for media \(media.id) was not valid UTF-8.")
                 return
             }
 
             cues = parseWebVTT(content)
+            log("Subtitle parse result count: \(cues.count)")
             ensureTimeObserver()
             updateCurrentText()
         } catch {
-            print("Subtitle load error: \(error.localizedDescription)")
+            log("Subtitle load error: \(error.localizedDescription)")
         }
     }
 
@@ -65,6 +85,7 @@ final class PartySubtitleController {
 
         cues = []
         currentText = nil
+        lastLoggedCueText = nil
         currentMediaID = nil
     }
 
@@ -84,41 +105,80 @@ final class PartySubtitleController {
 
     private func updateCurrentText() {
         let currentTime = apiManager.currentPlaybackTime
-        currentText = cues.first(where: { cue in
+        let nextText = cues.first(where: { cue in
             currentTime >= cue.start && currentTime <= cue.end
         })?.text
+        if nextText != currentText {
+            logCurrentCueSelection(nextText, at: currentTime)
+        }
+        currentText = nextText
     }
 
     private func parseWebVTT(_ content: String) -> [Cue] {
         let normalized = content
             .replacingOccurrences(of: "\r\n", with: "\n")
             .replacingOccurrences(of: "\r", with: "\n")
+        var lines = normalized.components(separatedBy: "\n")
+        if !lines.isEmpty {
+            lines[0] = lines[0].replacingOccurrences(of: "\u{feff}", with: "")
+        }
 
-        let blocks = normalized
-            .components(separatedBy: "\n\n")
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
+        var cues: [Cue] = []
+        var index = 0
 
-        return blocks.compactMap(parseCueBlock)
+        if index < lines.count,
+           trimmedCueLine(lines[index]).hasPrefix("WEBVTT") {
+            index += 1
+        }
+
+        while index < lines.count {
+            let line = trimmedCueLine(lines[index])
+            if line.isEmpty {
+                index += 1
+                continue
+            }
+
+            if isMetadataBlock(line) {
+                index += 1
+                while index < lines.count && !trimmedCueLine(lines[index]).isEmpty {
+                    index += 1
+                }
+                continue
+            }
+
+            var timingLine = line
+            if !timingLine.contains("-->") {
+                index += 1
+                guard index < lines.count else {
+                    break
+                }
+
+                timingLine = trimmedCueLine(lines[index])
+                guard timingLine.contains("-->") else {
+                    continue
+                }
+            }
+
+            index += 1
+            var textLines: [String] = []
+            while index < lines.count {
+                let textLine = trimmedCueLine(lines[index])
+                if textLine.isEmpty {
+                    break
+                }
+                textLines.append(textLine)
+                index += 1
+            }
+
+            if let cue = parseCue(timingLine: timingLine, textLines: textLines) {
+                cues.append(cue)
+            }
+        }
+
+        return cues
     }
 
-    private func parseCueBlock(_ block: String) -> Cue? {
-        let lines = block
-            .components(separatedBy: "\n")
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-            .filter { !$0.isEmpty }
-
-        guard !lines.isEmpty else {
-            return nil
-        }
-
-        let timingLineIndex = lines.firstIndex(where: { $0.contains("-->") }) ?? -1
-        guard timingLineIndex >= 0 else {
-            return nil
-        }
-
-        let timingLine = lines[timingLineIndex]
-        let textLines = Array(lines[(timingLineIndex + 1)...])
+    private func parseCue(timingLine: String, textLines: [String]) -> Cue? {
         let timingParts = timingLine.components(separatedBy: "-->")
         guard timingParts.count == 2,
               let start = parseTimestamp(timingParts[0]),
@@ -164,5 +224,34 @@ final class PartySubtitleController {
         }
 
         return (hours * 3600) + (minutes * 60) + seconds
+    }
+
+    private func trimmedCueLine(_ value: String) -> String {
+        value.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private func isMetadataBlock(_ value: String) -> Bool {
+        value == "STYLE"
+            || value == "REGION"
+            || value == "NOTE"
+            || value.hasPrefix("NOTE ")
+    }
+
+    private func logCurrentCueSelection(_ text: String?, at currentTime: TimeInterval) {
+        guard text != lastLoggedCueText else {
+            return
+        }
+
+        if let text, !text.isEmpty {
+            log("Current cue @ \(String(format: "%.2f", currentTime))s: \(text)")
+        } else {
+            log("Current cue cleared @ \(String(format: "%.2f", currentTime))s")
+        }
+
+        lastLoggedCueText = text
+    }
+
+    private func log(_ message: String) {
+        print("PartySubtitleController: \(message)")
     }
 }

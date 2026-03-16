@@ -150,6 +150,7 @@ struct PartyPlayerView: View {
         }
         .task(id: partyAPIManager.currentParty?.media.id) {
             if let media = partyAPIManager.currentParty?.media {
+                subtitleController.stop()
                 await subtitleController.loadSubtitles(for: media)
             } else {
                 subtitleController.stop()
@@ -236,11 +237,11 @@ struct PartyPlayerView: View {
 
     private func keepPlaybackAligned() async {
         while !Task.isCancelled {
-            if let party = partyAPIManager.currentParty,
-               !party.playback.paused {
-                try? apiManager.applySynchronizedPlaybackUpdate(resetDelay: 0.2) {
-                    apiManager.synchronizePlayback(with: party.playback)
-                }
+            if let party = partyAPIManager.currentParty {
+                apiManager.keepPlaybackAligned(
+                    with: party.playback,
+                    seekThreshold: party.playback.paused ? 0.35 : 0.75
+                )
             }
 
             try? await Task.sleep(nanoseconds: 1_500_000_000)

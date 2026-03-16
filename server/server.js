@@ -522,6 +522,10 @@ async function routeRequest(request, response) {
   if (request.method === 'POST' && partyLeaveMatch.test(requestUrl.pathname)) {
     const partyId = readPartyId(requestUrl, partyLeaveMatch)
     const body = await parseJsonBody(request)
+    if (!body.clientId) {
+      sendError(response, 400, 'clientId is required.')
+      return
+    }
     const party = leaveParty(partyId, body.clientId)
     if (!party) {
       sendError(response, 404, 'Party or participant not found.')
@@ -534,6 +538,10 @@ async function routeRequest(request, response) {
   if (request.method === 'GET' && partyEventsMatch.test(requestUrl.pathname)) {
     const partyId = readPartyId(requestUrl, partyEventsMatch)
     const clientId = String(requestUrl.searchParams.get('clientId') || '')
+    if (!clientId) {
+      sendError(response, 400, 'clientId is required.')
+      return
+    }
     const party = connectPartyStream(partyId, clientId, response)
     if (!party) {
       sendError(response, 404, 'Party or participant not found.')
@@ -544,6 +552,10 @@ async function routeRequest(request, response) {
     response.setHeader('Cache-Control', 'no-cache, no-transform')
     response.setHeader('Connection', 'keep-alive')
     response.setHeader('Content-Type', 'text/event-stream')
+    response.setHeader('X-Accel-Buffering', 'no')
+    if (typeof response.socket?.setKeepAlive === 'function') {
+      response.socket.setKeepAlive(true)
+    }
     if (typeof response.flushHeaders === 'function') {
       response.flushHeaders()
     }

@@ -10,6 +10,12 @@ import Foundation
 import AVFoundation
 import SwiftUI
 
+#if os(iOS)
+import UIKit
+#elseif os(macOS)
+import AppKit
+#endif
+
 enum PartyControlAction: String, Codable {
     case play
     case pause
@@ -36,6 +42,17 @@ enum PartyAPIManagerError: LocalizedError {
             return "Join a party before opening the event stream or sending controls."
         case .invalidInvite:
             return "Enter a valid party code or invite link."
+        }
+    }
+}
+
+private enum PartyEventStreamError: LocalizedError {
+    case ended
+
+    var errorDescription: String? {
+        switch self {
+        case .ended:
+            return "The party event stream ended."
         }
     }
 }
@@ -108,10 +125,13 @@ final class PartyAPIManager {
     private let defaults: UserDefaults
     
     private var streamTask: Task<Void, Never>?
+    private var shouldMaintainEventStream = false
+    private var lifecycleObservers: [NSObjectProtocol] = []
     
     init(defaults: UserDefaults = .standard) {
         self.apiManager = APIManager.shared
         self.defaults = defaults
+        registerLifecycleObservers()
     }
 
     var currentInviteURL: URL? {
@@ -218,32 +238,26 @@ final class PartyAPIManager {
             lastStreamError = PartyAPIManagerError.missingClientId.localizedDescription
             return
         }
-        
-        disconnectEventStream(shouldResetState: false)
+
+        shouldMaintainEventStream = true
+        cancelEventStreamTask(shouldResetState: false)
         streamConnectionState = .connecting
         lastStreamError = nil
-        
-        do {
-            var request = try apiManager.makeRequest(
-                path: "/api/parties/\(escapedPathComponent(resolvedPartyId))/events",
-                method: "GET",
-                queryItems: [
-                    URLQueryItem(name: "clientId", value: resolvedClientId)
-                ]
+
+        streamTask = Task { [weak self] in
+            await self?.runEventStreamLoop(
+                partyId: resolvedPartyId,
+                clientId: resolvedClientId
             )
-            request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
-            
-            streamTask = Task { [weak self] in
-                await self?.consumeEventStream(request)
-            }
-        }
-        catch {
-            streamConnectionState = .disconnected
-            lastStreamError = error.localizedDescription
         }
     }
     
     func disconnectEventStream(shouldResetState: Bool = true) {
+        shouldMaintainEventStream = false
+        cancelEventStreamTask(shouldResetState: shouldResetState)
+    }
+
+    private func cancelEventStreamTask(shouldResetState: Bool) {
         streamTask?.cancel()
         streamTask = nil
         
@@ -340,62 +354,50 @@ final class PartyAPIManager {
         )
     }
     
-    private func consumeEventStream(_ request: URLRequest) async {
-        do {
-            let (bytes, response) = try await apiManager.session.bytes(for: request)
-            guard let httpResponse = response as? HTTPURLResponse else {
-                throw APIManagerError.invalidResponse
+    private func consumeEventStream(_ request: URLRequest) async throws {
+        let (bytes, response) = try await apiManager.session.bytes(for: request)
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw APIManagerError.invalidResponse
+        }
+        
+        guard (200 ..< 300).contains(httpResponse.statusCode) else {
+            var responseData = Data()
+            for try await byte in bytes {
+                if responseData.count >= 16_384 {
+                    break
+                }
+                responseData.append(byte)
+            }
+            throw apiManager.error(fromStatusCode: httpResponse.statusCode, data: responseData)
+        }
+        
+        streamConnectionState = .connected
+        lastStreamError = nil
+        var payloadLines: [String] = []
+        
+        for try await line in bytes.lines {
+            try Task.checkCancellation()
+            
+            if line.hasPrefix(":") {
+                continue
             }
             
-            guard (200 ..< 300).contains(httpResponse.statusCode) else {
-                var responseData = Data()
-                for try await byte in bytes {
-                    if responseData.count >= 16_384 {
-                        break
-                    }
-                    responseData.append(byte)
-                }
-                throw apiManager.error(fromStatusCode: httpResponse.statusCode, data: responseData)
+            if line.isEmpty {
+                try consumeBufferedEvent(lines: &payloadLines)
+                continue
             }
             
-            streamConnectionState = .connected
-            var payloadLines: [String] = []
-            
-            for try await line in bytes.lines {
-                if Task.isCancelled {
-                    return
+            if line.hasPrefix("data:") {
+                var payload = String(line.dropFirst(5))
+                if payload.hasPrefix(" ") {
+                    payload.removeFirst()
                 }
-                
-                if line.hasPrefix(":") {
-                    continue
-                }
-                
-                if line.isEmpty {
-                    try consumeBufferedEvent(lines: &payloadLines)
-                    continue
-                }
-                
-                if line.hasPrefix("data:") {
-                    var payload = String(line.dropFirst(5))
-                    if payload.hasPrefix(" ") {
-                        payload.removeFirst()
-                    }
-                    payloadLines.append(payload)
-                }
-            }
-            
-            try consumeBufferedEvent(lines: &payloadLines)
-            if !Task.isCancelled {
-                streamConnectionState = .disconnected
+                payloadLines.append(payload)
             }
         }
-        catch is CancellationError {
-            streamConnectionState = .idle
-        }
-        catch {
-            streamConnectionState = .disconnected
-            lastStreamError = error.localizedDescription
-        }
+        
+        try consumeBufferedEvent(lines: &payloadLines)
+        throw PartyEventStreamError.ended
     }
     
     private func consumeBufferedEvent(lines: inout [String]) throws {
@@ -441,6 +443,98 @@ final class PartyAPIManager {
     
     private func escapedPathComponent(_ value: String) -> String {
         value.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? value
+    }
+
+    private func runEventStreamLoop(partyId: String, clientId: String) async {
+        var reconnectDelay: TimeInterval = 1
+
+        while shouldRetryEventStream(partyId: partyId, clientId: clientId), !Task.isCancelled {
+            do {
+                let request = try makeEventStreamRequest(
+                    partyId: partyId,
+                    clientId: clientId
+                )
+                try await consumeEventStream(request)
+                reconnectDelay = 1
+            } catch is CancellationError {
+                return
+            } catch {
+                lastStreamError = error.localizedDescription
+            }
+
+            guard shouldRetryEventStream(partyId: partyId, clientId: clientId),
+                  !Task.isCancelled else {
+                break
+            }
+
+            streamConnectionState = .disconnected
+
+            let nanoseconds = UInt64(reconnectDelay * 1_000_000_000)
+            try? await Task.sleep(nanoseconds: nanoseconds)
+            reconnectDelay = min(reconnectDelay * 2, 10)
+
+            if shouldRetryEventStream(partyId: partyId, clientId: clientId) {
+                streamConnectionState = .connecting
+            }
+        }
+    }
+
+    private func makeEventStreamRequest(partyId: String, clientId: String) throws -> URLRequest {
+        var request = try apiManager.makeRequest(
+            path: "/api/parties/\(escapedPathComponent(partyId))/events",
+            method: "GET",
+            queryItems: [
+                URLQueryItem(name: "clientId", value: clientId)
+            ]
+        )
+        request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
+        return request
+    }
+
+    private func shouldRetryEventStream(partyId: String, clientId: String) -> Bool {
+        shouldMaintainEventStream
+            && currentParty?.id == partyId
+            && currentClientId == clientId
+    }
+
+    private func resumeEventStreamIfNeeded() {
+        guard shouldMaintainEventStream,
+              currentParty != nil,
+              currentClientId != nil,
+              streamConnectionState != .connected,
+              streamConnectionState != .connecting else {
+            return
+        }
+
+        connectEventStream()
+    }
+
+    private func registerLifecycleObservers() {
+#if os(iOS)
+        let notifications = [
+            UIApplication.willEnterForegroundNotification,
+            UIApplication.didBecomeActiveNotification
+        ]
+#elseif os(macOS)
+        let notifications = [
+            NSApplication.didBecomeActiveNotification
+        ]
+#else
+        let notifications: [NSNotification.Name] = []
+#endif
+
+        for name in notifications {
+            let observer = NotificationCenter.default.addObserver(
+                forName: name,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    self?.resumeEventStreamIfNeeded()
+                }
+            }
+            lifecycleObservers.append(observer)
+        }
     }
 
     private func inviteURL(for partyId: String) -> URL? {

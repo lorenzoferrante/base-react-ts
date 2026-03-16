@@ -17,10 +17,8 @@ final class PartyPlaybackControlObserver {
     private var timeControlStatusObservation: NSKeyValueObservation?
     private var timeJumpObserver: NSObjectProtocol?
     private var seekDebounceTask: Task<Void, Never>?
-    private var monitoringTask: Task<Void, Never>?
 
     private var hasStarted = false
-    private var isSendingControl = false
     private var lastObservedTimeControlStatus: AVPlayer.TimeControlStatus?
 
     init() {
@@ -59,13 +57,6 @@ final class PartyPlaybackControlObserver {
                 await self?.handleTimeJump(notification: notification)
             }
         }
-
-        monitoringTask = Task { @MainActor [weak self] in
-            while let self, !Task.isCancelled {
-                await self.syncLocalPlaybackToParty()
-                try? await Task.sleep(nanoseconds: 400_000_000)
-            }
-        }
     }
 
     func stop() {
@@ -80,9 +71,6 @@ final class PartyPlaybackControlObserver {
 
         seekDebounceTask?.cancel()
         seekDebounceTask = nil
-        monitoringTask?.cancel()
-        monitoringTask = nil
-        isSendingControl = false
         lastObservedTimeControlStatus = nil
     }
 
@@ -148,58 +136,6 @@ final class PartyPlaybackControlObserver {
             } catch {
                 print("Failed to send seek event: \(error.localizedDescription)")
             }
-        }
-    }
-
-    private func syncLocalPlaybackToParty() async {
-        guard canSendPlaybackControl,
-              !isSendingControl,
-              let party = partyAPIManager.currentParty else {
-            return
-        }
-
-        let localPaused = apiManager.isPlayerPaused
-        let localTime = apiManager.currentPlaybackTime
-        let expectedPartyTime = apiManager.expectedPlaybackTime(for: party.playback)
-
-        if localPaused != party.playback.paused {
-            await sendControl(errorPrefix: "Failed to sync playback state") { [self] in
-                if localPaused {
-                    try await self.partyAPIManager.pause()
-                } else {
-                    try await self.partyAPIManager.play()
-                }
-            }
-            return
-        }
-
-        let threshold = localPaused ? 0.35 : 0.8
-        guard abs(localTime - expectedPartyTime) > threshold else {
-            return
-        }
-
-        await sendControl(errorPrefix: "Failed to sync seek state") { [self] in
-            try await self.partyAPIManager.seek(to: localTime, paused: localPaused)
-        }
-    }
-
-    private func sendControl(
-        errorPrefix: String,
-        operation: @escaping @MainActor () async throws -> PartyState
-    ) async {
-        guard !isSendingControl else {
-            return
-        }
-
-        isSendingControl = true
-        defer {
-            isSendingControl = false
-        }
-
-        do {
-            _ = try await operation()
-        } catch {
-            print("\(errorPrefix): \(error.localizedDescription)")
         }
     }
 }

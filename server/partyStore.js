@@ -2,7 +2,7 @@ const { randomUUID } = require('crypto')
 
 const PARTY_TTL_MS = 1000 * 60 * 60 * 12
 const PING_INTERVAL_MS = 15000
-const DISCONNECT_GRACE_MS = 1000 * 60 * 5
+const DISCONNECT_GRACE_MS = 1000 * 60
 
 const parties = new Map()
 
@@ -56,6 +56,19 @@ function clearDisconnectTimer(participant) {
   participant.__disconnectTimer = null
 }
 
+function clearStreamConnection(stream, endResponse = false) {
+  if (!stream) {
+    return
+  }
+
+  clearInterval(stream.__pingTimer)
+  stream.__pingTimer = null
+
+  if (endResponse && typeof stream.end === 'function' && !stream.writableEnded) {
+    stream.end()
+  }
+}
+
 function scheduleParticipantRemoval(party, clientId) {
   const participant = party.participants.get(clientId)
   if (!participant) {
@@ -63,6 +76,7 @@ function scheduleParticipantRemoval(party, clientId) {
   }
 
   clearDisconnectTimer(participant)
+  participant.disconnectedAt = new Date().toISOString()
   participant.__disconnectTimer = setTimeout(() => {
     const activeParticipant = party.participants.get(clientId)
     if (!activeParticipant || party.streams.has(clientId)) {
@@ -143,6 +157,7 @@ function joinParty(partyId, displayName) {
     clientId: randomUUID(),
     displayName: sanitizeDisplayName(displayName),
     joinedAt: new Date().toISOString(),
+    disconnectedAt: null,
     __disconnectTimer: null
   }
   party.participants.set(participant.clientId, participant)
@@ -167,8 +182,8 @@ function disconnectClient(party, clientId, stream) {
   }
 
   if (currentStream) {
-    clearInterval(currentStream.__pingTimer)
     party.streams.delete(clientId)
+    clearStreamConnection(currentStream)
   }
 
   clearDisconnectTimer(participant)
@@ -189,11 +204,8 @@ function leaveParty(partyId, clientId) {
 
   const currentStream = party.streams.get(clientId)
   if (currentStream) {
-    clearInterval(currentStream.__pingTimer)
     party.streams.delete(clientId)
-    if (typeof currentStream.end === 'function' && !currentStream.writableEnded) {
-      currentStream.end()
-    }
+    clearStreamConnection(currentStream, true)
   }
 
   clearDisconnectTimer(participant)
@@ -213,11 +225,12 @@ function connectPartyStream(partyId, clientId, response) {
   }
 
   clearDisconnectTimer(participant)
+  participant.disconnectedAt = null
 
   const previousStream = party.streams.get(clientId)
   if (previousStream) {
-    clearInterval(previousStream.__pingTimer)
     party.streams.delete(clientId)
+    clearStreamConnection(previousStream, true)
   }
 
   response.__pingTimer = setInterval(() => {
