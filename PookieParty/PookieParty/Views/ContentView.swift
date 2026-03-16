@@ -11,46 +11,68 @@ struct ContentView: View {
     @State var apiManager = APIManager.shared
     
     @State private var showSettings: Bool = false
+    @State private var showJoinParty: Bool = false
     
     @State private var statusColor: Color = .green
     @State private var statusImage: String = "network"
     
     var body: some View {
         NavigationStack {
-            VStack {
+            Group {
                 if apiManager.isServerReachable {
                     MediaListView()
                 } else {
                     ContentUnavailableView("The server is unreachable", systemImage: "network.slash")
                 }
             }
-            .padding()
             .navigationTitle("PookieParty")
-        }
-        .toolbar {
-            ToolbarItem(placement: .automatic) {
-                Button {
-                    showSettings.toggle()
-                } label: {
-                    Label("Settings", systemImage: "gear")
-                }
-                
-            }
-            
-            ToolbarItem(placement: .automatic) {
-                Button("", systemImage: statusImage) {
-                    Task {
-                        await doHealthyCheck()
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.large)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .automatic) {
+                    Button {
+                        showJoinParty.toggle()
+                    } label: {
+                        Label("Join", systemImage: "person.badge.plus")
                     }
                 }
-                .foregroundStyle(statusColor)
-                .buttonSizing(.flexible)
+
+                ToolbarItem(placement: .automatic) {
+                    Button {
+                        Task {
+                            await doHealthyCheck()
+                        }
+                    } label: {
+                        Image(systemName: statusImage)
+                    }
+                    .foregroundStyle(statusColor)
+                    .accessibilityLabel("Check server status")
+                }
+
+                ToolbarItem(placement: .automatic) {
+                    Button {
+                        showSettings.toggle()
+                    } label: {
+                        Label("Settings", systemImage: "gear")
+                    }
+                }
             }
         }
         .sheet(isPresented: $showSettings) {
-            SettingsView()
+            NavigationStack {
+                SettingsView()
+            }
 #if os(macOS)
                 .frame(width: 400, height: 300)
+#endif
+        }
+        .sheet(isPresented: $showJoinParty) {
+            NavigationStack {
+                JoinPartyView()
+            }
+#if os(macOS)
+                .frame(width: 460, height: 360)
 #endif
         }
         .onAppear {

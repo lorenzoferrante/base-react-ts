@@ -26,6 +26,7 @@ enum PartyStreamConnectionState: String {
 enum PartyAPIManagerError: LocalizedError {
     case missingParty
     case missingClientId
+    case invalidInvite
     
     var errorDescription: String? {
         switch self {
@@ -33,6 +34,8 @@ enum PartyAPIManagerError: LocalizedError {
             return "There is no active party selected."
         case .missingClientId:
             return "Join a party before opening the event stream or sending controls."
+        case .invalidInvite:
+            return "Enter a valid party code or invite link."
         }
     }
 }
@@ -81,6 +84,10 @@ private struct JoinPartyRequest: Encodable {
     let displayName: String
 }
 
+private struct LeavePartyRequest: Encodable {
+    let clientId: String
+}
+
 private struct PlaybackControlRequest: Encodable {
     let clientId: String
     let action: String
@@ -105,6 +112,30 @@ final class PartyAPIManager {
     init(defaults: UserDefaults = .standard) {
         self.apiManager = APIManager.shared
         self.defaults = defaults
+    }
+
+    var currentInviteURL: URL? {
+        guard let partyId = currentParty?.id else {
+            return nil
+        }
+
+        return inviteURL(for: partyId)
+    }
+
+    var currentInviteCode: String? {
+        currentParty?.id
+    }
+
+    var currentInviteShareText: String? {
+        guard let partyId = currentParty?.id else {
+            return nil
+        }
+
+        return """
+        Join my PookieParty session.
+        Open the app and enter this party code:
+        \(partyId)
+        """
     }
     
     @discardableResult
@@ -140,6 +171,36 @@ final class PartyAPIManager {
         }
         
         return joinedParty
+    }
+
+    @discardableResult
+    func createAndJoinParty(
+        for media: MediaItem,
+        displayName: String? = nil
+    ) async throws -> JoinedParty {
+        leaveCurrentParty(resetPlayer: true)
+
+        let createdParty = try await createParty(mediaId: media.id)
+        return try await joinParty(
+            partyId: createdParty.id,
+            displayName: displayName,
+            autoConnect: true
+        )
+    }
+
+    @discardableResult
+    func joinParty(
+        from inviteInput: String,
+        displayName: String? = nil
+    ) async throws -> JoinedParty {
+        leaveCurrentParty(resetPlayer: true)
+
+        let partyId = try resolvePartyID(from: inviteInput)
+        return try await joinParty(
+            partyId: partyId,
+            displayName: displayName,
+            autoConnect: true
+        )
     }
     
     func connectEventStream(partyId: String? = nil, clientId: String? = nil) {
@@ -188,6 +249,36 @@ final class PartyAPIManager {
         
         if shouldResetState {
             streamConnectionState = .idle
+        }
+    }
+
+    func leaveCurrentParty(resetPlayer: Bool = true) {
+        let partyId = currentParty?.id
+        let clientId = currentClientId
+
+        disconnectEventStream()
+        currentParty = nil
+        currentClientId = nil
+        lastStreamError = nil
+
+        if resetPlayer {
+            apiManager.resetPlayer()
+        }
+
+        guard let partyId, let clientId else {
+            return
+        }
+
+        Task {
+            do {
+                let _: PartyResponse = try await apiManager.send(
+                    path: "/api/parties/\(escapedPathComponent(partyId))/leave",
+                    method: "POST",
+                    body: LeavePartyRequest(clientId: clientId)
+                )
+            } catch {
+                print("Party leave error: \(error.localizedDescription)")
+            }
         }
     }
     
@@ -321,14 +412,16 @@ final class PartyAPIManager {
     
     private func applyAuthoritativeParty(_ party: PartyState) throws {
         currentParty = party
-        
-        let needsFreshPlayerItem = apiManager.currentMedia?.id != party.media.id
-            || apiManager.player.currentItem == nil
-        if needsFreshPlayerItem {
-            try apiManager.preparePlayer(for: party.media)
+
+        try apiManager.applySynchronizedPlaybackUpdate {
+            let needsFreshPlayerItem = apiManager.currentMedia?.id != party.media.id
+                || apiManager.player.currentItem == nil
+            if needsFreshPlayerItem {
+                try apiManager.preparePlayer(for: party.media)
+            }
+
+            apiManager.synchronizePlayback(with: party.playback)
         }
-        
-        apiManager.synchronizePlayback(with: party.playback)
     }
     
     private func resolvedDisplayName(from explicitValue: String?) -> String {
@@ -348,5 +441,54 @@ final class PartyAPIManager {
     
     private func escapedPathComponent(_ value: String) -> String {
         value.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? value
+    }
+
+    private func inviteURL(for partyId: String) -> URL? {
+        try? apiManager.url(for: "/party/\(escapedPathComponent(partyId))")
+    }
+
+    private func resolvePartyID(from inviteInput: String) throws -> String {
+        let trimmedInput = inviteInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedInput.isEmpty else {
+            throw PartyAPIManagerError.invalidInvite
+        }
+
+        if isValidPartyID(trimmedInput) {
+            return trimmedInput
+        }
+
+        if let url = URL(string: trimmedInput) {
+            let pathComponents = url.pathComponents.filter { component in
+                component != "/"
+            }
+            if let partyId = pathComponents.reversed().first(where: isValidPartyID) {
+                return partyId
+            }
+        }
+
+        if let partyId = firstMatchingPartyID(in: trimmedInput) {
+            return partyId
+        }
+
+        throw PartyAPIManagerError.invalidInvite
+    }
+
+    private func isValidPartyID(_ candidate: String) -> Bool {
+        UUID(uuidString: candidate) != nil
+    }
+
+    private func firstMatchingPartyID(in value: String) -> String? {
+        let pattern = #"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"#
+        guard let regex = try? NSRegularExpression(pattern: pattern) else {
+            return nil
+        }
+
+        let range = NSRange(value.startIndex..<value.endIndex, in: value)
+        guard let match = regex.firstMatch(in: value, range: range),
+              let matchRange = Range(match.range, in: value) else {
+            return nil
+        }
+
+        return String(value[matchRange])
     }
 }

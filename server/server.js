@@ -23,7 +23,8 @@ const {
   createParty,
   getPartyState,
   hasActivePartyForMedia,
-  joinParty
+  joinParty,
+  leaveParty
 } = require('./partyStore')
 
 let server
@@ -380,6 +381,7 @@ async function routeRequest(request, response) {
   const partyMatch = /^\/api\/parties\/([^/]+)$/
   const partyEventsMatch = /^\/api\/parties\/([^/]+)\/events$/
   const partyJoinMatch = /^\/api\/parties\/([^/]+)\/join$/
+  const partyLeaveMatch = /^\/api\/parties\/([^/]+)\/leave$/
   const partyControlMatch = /^\/api\/parties\/([^/]+)\/control$/
 
   if (request.method === 'OPTIONS') {
@@ -514,6 +516,18 @@ async function routeRequest(request, response) {
       return
     }
     sendJson(response, 200, joinedParty)
+    return
+  }
+
+  if (request.method === 'POST' && partyLeaveMatch.test(requestUrl.pathname)) {
+    const partyId = readPartyId(requestUrl, partyLeaveMatch)
+    const body = await parseJsonBody(request)
+    const party = leaveParty(partyId, body.clientId)
+    if (!party) {
+      sendError(response, 404, 'Party or participant not found.')
+      return
+    }
+    sendJson(response, 200, { party })
     return
   }
 

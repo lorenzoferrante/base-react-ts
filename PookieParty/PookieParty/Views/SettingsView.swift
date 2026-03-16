@@ -19,31 +19,40 @@ struct SettingsView: View {
     @State private var username: String = ""
     
     var body: some View {
-        ScrollView {
-            Form {
-                Section("Information") {
-                    LabeledContent {
-                        TextField("", text: $serverURL)
-                    } label: {
-                        Text("Server URL")
-                            .bold()
-                    }
-                    
-                    LabeledContent {
-                        TextField("", text: $username)
-                    } label: {
-                        Text("Username")
-                            .bold()
-                    }
+        Form {
+            Section("Information") {
+                LabeledContent("Server URL") {
+                    TextField("https://example.com", text: $serverURL)
+#if !os(macOS)
+                        .textInputAutocapitalization(.never)
+                        .keyboardType(.URL)
+                        .autocorrectionDisabled()
+#endif
+                }
+
+                LabeledContent("Username") {
+                    TextField("Your name", text: $username)
+#if !os(macOS)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+#endif
                 }
             }
-            .padding()
         }
         .navigationTitle("Settings")
+#if !os(macOS)
+        .navigationBarTitleDisplayMode(.inline)
+#endif
         .onAppear {
             loadUserDefaults()
         }
         .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Close") {
+                    dismiss()
+                }
+            }
+
             ToolbarItem(placement: .confirmationAction) {
                 Button("Save") {
                     saveUserDefaults()

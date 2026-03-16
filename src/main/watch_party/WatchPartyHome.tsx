@@ -163,7 +163,7 @@ export function WatchPartyHome(): React.ReactElement {
       <section className={styles.hero}>
         <div>
           <p className={styles.eyebrow}>Synchronized mobile watch parties</p>
-          <h1 className={styles.title}>Pocket Party</h1>
+          <h1 className={styles.title}>PookieParty</h1>
           <p className={styles.lead}>
             Upload browser-friendly videos and optional subtitle files to this server, then create a shareable party URL that keeps everyone in sync.
           </p>

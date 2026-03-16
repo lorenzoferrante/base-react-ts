@@ -66,11 +66,14 @@ final class APIManager {
     private(set) var isServerReachable: Bool = false
     private(set) var currentMedia: MediaItem?
     private(set) var player: AVPlayer
+    private(set) var isApplyingSynchronizedPlaybackUpdate: Bool = false
     
     let session: URLSession
     let defaults: UserDefaults
     let decoder: JSONDecoder
     let encoder: JSONEncoder
+
+    private var synchronizedPlaybackResetTask: Task<Void, Never>?
     
     init(session: URLSession = .shared, defaults: UserDefaults = .standard) {
         self.session = session
@@ -131,6 +134,8 @@ final class APIManager {
     }
     
     func resetPlayer() {
+        synchronizedPlaybackResetTask?.cancel()
+        isApplyingSynchronizedPlaybackUpdate = false
         player.pause()
         player.replaceCurrentItem(with: nil)
         currentMedia = nil
@@ -145,14 +150,25 @@ final class APIManager {
     }
     
     var isPlayerPaused: Bool {
-        player.timeControlStatus != .playing
+        player.timeControlStatus == .paused
     }
     
+    func expectedPlaybackTime(for playback: PartyPlaybackState, now: TimeInterval = Date().timeIntervalSince1970) -> TimeInterval {
+        let baseTime = max(0, playback.currentTime)
+        guard !playback.paused else {
+            return baseTime
+        }
+
+        let elapsedSeconds = max(0, now - (playback.updatedAt / 1000))
+        return baseTime + elapsedSeconds
+    }
+
     func synchronizePlayback(with playback: PartyPlaybackState) {
-        let difference = abs(currentPlaybackTime - playback.currentTime)
+        let targetTime = expectedPlaybackTime(for: playback)
+        let difference = abs(currentPlaybackTime - targetTime)
         if difference > 0.75 {
-            let targetTime = CMTime(seconds: playback.currentTime, preferredTimescale: 600)
-            player.seek(to: targetTime, toleranceBefore: .zero, toleranceAfter: .zero)
+            let target = CMTime(seconds: targetTime, preferredTimescale: 600)
+            player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero)
         }
         
         if playback.paused {
@@ -163,6 +179,26 @@ final class APIManager {
         else if isPlayerPaused {
             player.play()
         }
+    }
+
+    func applySynchronizedPlaybackUpdate(
+        resetDelay: TimeInterval = 0.8,
+        _ updates: () throws -> Void
+    ) rethrows {
+        synchronizedPlaybackResetTask?.cancel()
+        isApplyingSynchronizedPlaybackUpdate = true
+
+        defer {
+            synchronizedPlaybackResetTask = Task { @MainActor [weak self] in
+                let delay = max(resetDelay, 0)
+                let nanoseconds = UInt64(delay * 1_000_000_000)
+                try? await Task.sleep(nanoseconds: nanoseconds)
+                self?.isApplyingSynchronizedPlaybackUpdate = false
+                self?.synchronizedPlaybackResetTask = nil
+            }
+        }
+
+        try updates()
     }
     
     @discardableResult
@@ -207,12 +243,13 @@ final class APIManager {
         body: RequestBody
     ) async throws -> Response {
         let encodedBody = try encoder.encode(body)
-        return try await send(
+        let request = try makeRequest(
             path: path,
             method: method,
             queryItems: queryItems,
             body: encodedBody
         )
+        return try await send(request: request)
     }
     
     func send<Response: Decodable>(request: URLRequest) async throws -> Response {

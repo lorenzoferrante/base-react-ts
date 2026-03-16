@@ -1,6 +1,6 @@
 <h1 align="center">Pocket Party</h1>
 
-**Pocket Party** is a mobile-first web app inspired by Teleparty. It lets you host your own browser-playable video library on the server, upload optional subtitle files, create synchronized watch sessions, and invite others with a public party URL.
+**PookieParty** is a mobile-first web app inspired by Teleparty. It lets you host your own browser-playable video library on the server, upload optional subtitle files, create synchronized watch sessions, and invite others with a public party URL.
 
 __________________
 

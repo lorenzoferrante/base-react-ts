@@ -176,6 +176,33 @@ function disconnectClient(party, clientId, stream) {
   touchParty(party)
 }
 
+function leaveParty(partyId, clientId) {
+  const party = getParty(partyId)
+  if (!party) {
+    return null
+  }
+
+  const participant = party.participants.get(clientId)
+  if (!participant) {
+    return null
+  }
+
+  const currentStream = party.streams.get(clientId)
+  if (currentStream) {
+    clearInterval(currentStream.__pingTimer)
+    party.streams.delete(clientId)
+    if (typeof currentStream.end === 'function' && !currentStream.writableEnded) {
+      currentStream.end()
+    }
+  }
+
+  clearDisconnectTimer(participant)
+  party.participants.delete(clientId)
+  touchParty(party)
+  publishState(party)
+  return serializeParty(party)
+}
+
 function connectPartyStream(partyId, clientId, response) {
   const party = getParty(partyId)
   const participant = party
@@ -246,5 +273,6 @@ module.exports = {
   createParty,
   getPartyState,
   hasActivePartyForMedia,
-  joinParty
+  joinParty,
+  leaveParty
 }
